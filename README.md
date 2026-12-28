@@ -6,21 +6,27 @@ A separate, local-first Progressive Web App for farm boundary surveying and irri
 - iPhone Safari-friendly responsive PWA shell and Home Screen install metadata.
 - English and Tamil interface labels.
 - Local IndexedDB persistence for farms, boundaries, infrastructure, pipeline routes and imported photographs.
-- Foreground GPS acquisition and live boundary point recording; acreage estimate from WGS84 coordinates.
+- Foreground GPS boundary surveying with accuracy/distance/time filtering, pause/resume, undo-last-point and best-effort Screen Wake Lock; acreage estimate from WGS84 coordinates.
 - Map layers: OpenStreetMap street tiles and Esri World Imagery satellite tiles.
 - Infrastructure point mapping for wells, borewells, pumps, gate valves, solenoid valves, junctions, tanks and filters.
 - Pipeline line drawing and length estimate.
-- Individual drone image import and local storage.
-- GeoJSON and KML export; basic GeoJSON point/line import.
-- JSON backup and restore.
+- Individual drone image import with JPEG EXIF GPS/capture-date extraction before resizing, dimension-limited JPEG compression and local storage.
+- GeoJSON and KML export; validated GeoJSON point, line and farm-polygon import (WGS84 longitude/latitude only).
+- JSON backup and transactional snapshot restore (restoration replaces current records rather than merging stale data).
 - GitHub Pages deployment workflow.
+
+## Audit improvements in this build
+- TypeScript unused-local and unused-parameter checks are enabled. `npm run audit` also scans both `*.ts` and `*.tsx` files; this corrects the earlier glob mistake where `rglob(".ts")` matched no source files. The TypeScript compiler remains the authoritative unused-symbol check.
+- Survey point filtering defaults to 15 m maximum reported accuracy, 2 m minimum movement and 1.5 seconds between accepted fixes. These are configurable in `src/core/gps/gps.ts`; they are field-start defaults, not a substitute for RTK.
+- Photo EXIF parsing is deliberately JPEG-focused. The metadata parser runs before image resizing because re-encoding strips EXIF.
+- Backup restore validates the file and replaces all four record collections inside one IndexedDB transaction. Export/restore should still be tested with large photo libraries on the target iPhone.
 
 ## Important v1.0 limitations
 - GPS tracking is foreground-only; iOS may suspend it when Safari is backgrounded or the phone locks. Keep the screen awake while surveying and save often.
 - GPS accuracy depends on the iPhone, sky view and conditions. This is not an RTK-grade survey instrument. External RTK receiver integration is not enabled.
-- Drone images are imported and stored, but EXIF GPS extraction is not implemented. Images without entered coordinates are not placed on the map. Orthomosaic/GeoTIFF display and photogrammetry are future work.
+- JPEG EXIF GPS and DateTimeOriginal are read. Non-JPEG formats or images without supported EXIF tags fall back to the file timestamp and have no automatic location. Orthomosaic/GeoTIFF display and photogrammetry are future work.
 - Cloud sync is not activated. This release does not send farm data to a server. Supabase URL/key placeholders are documented only; no sync/conflict engine is connected.
-- KML/GeoJSON are supported. KMZ, GPX, GeoPackage and GeoTIFF are future work.
+- KML/GeoJSON are supported. GeoJSON import currently accepts WGS84 Point, LineString and Polygon geometries; CRS reprojection, KMZ, GPX, GeoPackage and GeoTIFF are future work.
 - Public map tile providers have usage policies and rate limits. Do not use public OpenStreetMap standard tiles as an unrestricted commercial tile service. For production/high-volume use, select a compliant tile provider or self-host tiles.
 - Area calculation is a spherical geodesic approximation suitable for planning; verify legal cadastral boundaries with an authorized surveyor.
 
@@ -38,8 +44,9 @@ Open the Vite URL on the iPhone over the same Wi-Fi network, or deploy to HTTPS.
 ```bash
 npm install
 npm run typecheck
-npm run build
+npm run audit
 npm test
+npm run build
 ```
 
 ## Deploy to GitHub Pages
